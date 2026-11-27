@@ -1,0 +1,10 @@
+{
+  "demo": true,
+  "id": "INC-0042",
+  "title": "Payment requests failing",
+  "status": "complete",
+  "services": [{"name":"API Gateway","status":"healthy"},{"name":"Payment","status":"degraded"},{"name":"Reservations","status":"healthy"}],
+  "trace": [{"tool":"get_services","status":"success","durationMs":38},{"tool":"check_service_health","status":"success","durationMs":122},{"tool":"get_service_logs","status":"success","durationMs":240},{"tool":"get_service_metrics","status":"success","durationMs":310}],
+  "evidence": [{"id":"E-01","source":"payment logs","value":"Database connection acquisition timed out"},{"id":"E-02","source":"payment metrics","value":"20/20 pool connections in use"},{"id":"E-03","source":"payment health","value":"Database dependency degraded"}],
+  "diagnosis": {"hypothesis":"Database connection pool exhaustion","certainty":"probable","evidenceIds":["E-01","E-02","E-03"],"limitations":"Underlying reason for saturation has not been established.","nextSteps":["Inspect connection lifetime and slow queries","Review recent traffic and deployment changes"]}
+}
