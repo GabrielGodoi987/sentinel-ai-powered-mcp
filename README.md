@@ -53,6 +53,21 @@ intelligence through a practical approach to incident investigation.
 | `get_service_logs` | Query the service logs
 | `get_service_metrics` | Query latency, volume and error rate
 
+## Local models with Ollama
+
+Copy `.env.example` to `.env`, start Ollama and download the configured model:
+
+```sh
+ollama serve # if Ollama is not already running
+ollama pull qwen3:4b
+npm install
+npm run start:dev
+```
+
+`AI_PROVIDER=ollama` configures the Nest AI module with the Vercel AI SDK Ollama provider. Set `OLLAMA_BASE_URL` to the Ollama API URL (including `/api`) and change `AI_MODULE_CONFIG_DEFAULT_LLM_MODEL` and `AI_MODULE_CONFIG_FAST_LLM_MODEL` to installed models. The `fast` model falls back to `default`; using the same model for both does not provide a distinct fallback. `AI_MODULE_CONFIG_TIMEOUT` controls the call timeout. A container must use an Ollama address reachable from inside that container rather than `localhost` on the host.
+
+For the Vercel AI Gateway, set `AI_PROVIDER=gateway`, set the two model variables to Gateway IDs such as `provider/model`, and configure `AI_GATEWAY_API_KEY`. This sends requests to the gateway instead of Ollama. Additional direct providers can be added at the model configuration boundary; application code can consume the named Nest AI models without depending on Ollama. Configuring models does not itself create a chat endpoint or connect MCP tools to an agent.
+
 ## Study references
 
 - [NestJS AI overview](https://docs.nestjs.com/ai/overview)
