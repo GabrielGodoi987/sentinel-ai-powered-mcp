@@ -72,3 +72,9 @@ For the Vercel AI Gateway, set `AI_PROVIDER=gateway`, set the two model variable
 
 - [NestJS AI overview](https://docs.nestjs.com/ai/overview)
 - [NestJS MCP overview](https://docs.nestjs.com/mcp/overview#how-a-call-is-served)
+
+## Service health checks
+
+Set `OBSERVABILITY_SERVICE=prometheus` and `PROMETHEUS_URL` to the Prometheus server. `PROMETHEUS_SERVICE_LABEL` defaults to `service`; set it to `job` if service names correspond to scrape jobs. The MCP tool `check_service_health` queries the `up` metric for the exact label value. It reports `healthy` when all matching targets are up, `unhealthy` when at least one is down, and `unknown` when no targets match or the query cannot be evaluated. This describes scrape availability, not application readiness. Loki, Tempo, Datadog and New Relic do not yet have health adapters.
+
+`check_observability_health` checks the configured Prometheus, Grafana, Loki, Alloy and Alertmanager endpoints separately. Set their `*_URL` variables to addresses reachable by Sentinel. An unconfigured or unreachable component is reported as `unknown`; HTTP 503 is reported as `unhealthy`. These checks report the component's HTTP health/readiness, not whether it has collected data or whether an application is healthy. They currently do not query logs, alerts or Grafana dashboards; secured endpoints require additional authentication support.
