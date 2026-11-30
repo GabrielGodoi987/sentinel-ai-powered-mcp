@@ -10,6 +10,18 @@ export class ServiceCheckService {
     private readonly prometheus: PrometheusAdapter,
   ) {}
 
+  async listServices() {
+    const provider = this.config
+      .get<string>('OBSERVABILITY_SERVICE', 'prometheus')
+      .toLowerCase();
+    if (provider === 'prometheus') return this.prometheus.listServices();
+    return {
+      provider,
+      services: [],
+      error: `Unsupported observability provider: ${provider}`,
+    };
+  }
+
   async healthCheck({
     serviceName,
   }: {

@@ -6,6 +6,75 @@ import { ObservabilityAdapter, ServiceHealth } from '../observability-adapter';
 export class PrometheusAdapter implements ObservabilityAdapter {
   constructor(private readonly config: ConfigService) {}
 
+  async listServices(): Promise<{
+    provider: string;
+    services: string[];
+    error?: string;
+  }> {
+    const provider = 'prometheus';
+    const baseUrl = this.config.get<string>('PROMETHEUS_URL');
+    const label = this.config.get<string>(
+      'PROMETHEUS_SERVICE_LABEL',
+      'service',
+    );
+    if (!baseUrl)
+      return {
+        provider,
+        services: [],
+        error: 'PROMETHEUS_URL is not configured',
+      };
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(label)) {
+      return {
+        provider,
+        services: [],
+        error: 'PROMETHEUS_SERVICE_LABEL is invalid',
+      };
+    }
+    try {
+      const url = new URL(`${baseUrl.replace(/\/$/, '')}/api/v1/query`);
+      if (!['http:', 'https:'].includes(url.protocol))
+        throw new Error('Invalid URL protocol');
+      url.searchParams.set('query', `up{${label}!=""}`);
+      const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (!response.ok)
+        return {
+          provider,
+          services: [],
+          error: `Prometheus returned HTTP ${response.status}`,
+        };
+      const body: unknown = await response.json();
+      const data = body as {
+        status?: string;
+        data?: {
+          resultType?: string;
+          result?: Array<{ metric?: Record<string, unknown> }>;
+        };
+      };
+      if (
+        data?.status !== 'success' ||
+        data.data?.resultType !== 'vector' ||
+        !Array.isArray(data.data.result)
+      ) {
+        return {
+          provider,
+          services: [],
+          error: 'Invalid response from Prometheus',
+        };
+      }
+      const names = data.data.result.map((sample) => sample?.metric?.[label]);
+      if (names.some((name) => typeof name !== 'string' || !name)) {
+        return {
+          provider,
+          services: [],
+          error: 'Invalid service labels from Prometheus',
+        };
+      }
+      return { provider, services: [...new Set(names as string[])].sort() };
+    } catch {
+      return { provider, services: [], error: 'Unable to query Prometheus' };
+    }
+  }
+
   async healthCheck(serviceName: string): Promise<ServiceHealth> {
     const result = (
       status: ServiceHealth['status'],

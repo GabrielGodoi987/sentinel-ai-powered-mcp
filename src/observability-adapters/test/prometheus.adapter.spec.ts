@@ -8,7 +8,7 @@ const adapter = () =>
   );
 const response = (values: string[]) => ({
   ok: true,
-  json: async () => ({
+  json: () => ({
     status: 'success',
     data: {
       resultType: 'vector',
@@ -47,5 +47,89 @@ describe('PrometheusAdapter', () => {
     );
     expect((await adapter().healthCheck('missing')).status).toBe('unknown');
     expect((await adapter().healthCheck('missing')).status).toBe('unknown');
+  });
+});
+
+describe('Prometheus service discovery', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('lists distinct sorted service labels, including down targets', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => ({
+        status: 'success',
+        data: {
+          resultType: 'vector',
+          result: [
+            { metric: { service: 'beta' }, value: [1, '0'] },
+            { metric: { service: 'alpha' }, value: [1, '1'] },
+            { metric: { service: 'beta' }, value: [1, '1'] },
+          ],
+        },
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await adapter().listServices()).toEqual({
+      provider: 'prometheus',
+      services: ['alpha', 'beta'],
+    });
+    expect((fetchMock.mock.calls[0][0] as URL).searchParams.get('query')).toBe(
+      'up{service!=""}',
+    );
+  });
+
+  it('distinguishes no services from a failed request', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () => ({
+            status: 'success',
+            data: { resultType: 'vector', result: [] },
+          }),
+        })
+        .mockRejectedValueOnce(new Error('offline')),
+    );
+    expect(await adapter().listServices()).toEqual({
+      provider: 'prometheus',
+      services: [],
+    });
+    expect(await adapter().listServices()).toEqual({
+      provider: 'prometheus',
+      services: [],
+      error: 'Unable to query Prometheus',
+    });
+  });
+
+  it('uses a configured label and rejects invalid labels', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => ({
+        status: 'success',
+        data: { resultType: 'vector', result: [{ metric: { job: 'lab' } }] },
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const custom = new PrometheusAdapter(
+      new ConfigService({
+        PROMETHEUS_URL: 'http://localhost:9090',
+        PROMETHEUS_SERVICE_LABEL: 'job',
+      }),
+    );
+    expect((await custom.listServices()).services).toEqual(['lab']);
+    expect((fetchMock.mock.calls[0][0] as URL).searchParams.get('query')).toBe(
+      'up{job!=""}',
+    );
+    const invalid = new PrometheusAdapter(
+      new ConfigService({
+        PROMETHEUS_URL: 'http://localhost:9090',
+        PROMETHEUS_SERVICE_LABEL: 'bad-label',
+      }),
+    );
+    expect((await invalid.listServices()).error).toBe(
+      'PROMETHEUS_SERVICE_LABEL is invalid',
+    );
   });
 });
