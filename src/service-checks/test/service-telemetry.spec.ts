@@ -5,17 +5,15 @@ import { ServiceTelemetryService } from '../services/service-telemetry.service';
 afterEach(() => vi.restoreAllMocks());
 describe('service telemetry', () => {
   it('queries Loki with an escaped service selector and bearer token', async () => {
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            status: 'success',
-            data: { resultType: 'streams', result: [] },
-          }),
-          { status: 200 },
-        ),
-      );
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: 'success',
+          data: { resultType: 'streams', result: [] },
+        }),
+        { status: 200 },
+      ),
+    );
     const service = new ServiceTelemetryService(
       new ConfigService({
         LOKI_URL: 'http://localhost:3100',
@@ -59,6 +57,37 @@ describe('service telemetry', () => {
       '/api/datasources/proxy/uid/prom/api/v1/query_range',
     );
     expect(url.searchParams.get('query')).toBe('rate(requests_total[5m])');
+  });
+  it('applies configured query defaults and caps log limits', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ status: 'success', data: { result: [] } }),
+        ),
+      );
+    const service = new ServiceTelemetryService(
+      new ConfigService({
+        LOKI_URL: 'http://localhost:3100',
+        PROMETHEUS_URL: 'http://localhost:9090',
+        DEFAULT_QUERY_RANGE_MINUTES: '30',
+        DEFAULT_LOG_LIMIT: '40',
+        MAX_LOG_LIMIT: '50',
+        DEFAULT_METRICS_STEP_SECONDS: '15',
+      }),
+    );
+    const end = '2026-01-01T01:00:00Z';
+    await service.query('logs', { serviceName: 'api', end });
+    await service.query('logs', { serviceName: 'api', end, limit: 100 });
+    await service.query('metrics', { serviceName: 'api', end });
+    const urls = fetchMock.mock.calls.map(([url]) => url as URL);
+    expect(urls[0].searchParams.get('limit')).toBe('40');
+    expect(urls[1].searchParams.get('limit')).toBe('50');
+    expect(urls[2].searchParams.get('step')).toBe('15');
+    expect(
+      Number(urls[2].searchParams.get('end')) -
+        Number(urls[2].searchParams.get('start')),
+    ).toBe(1800);
   });
   it('reports invalid ranges without making a request', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch');

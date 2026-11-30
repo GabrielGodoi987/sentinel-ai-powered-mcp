@@ -15,6 +15,13 @@ export type TelemetryRequest = {
 export class ServiceTelemetryService {
   constructor(private readonly config: ConfigService) {}
 
+  private positiveInteger(key: string, fallback: number): number {
+    const value = Number(this.config.get<string>(key));
+    return Number.isSafeInteger(value) && value > 0 && value <= 2147483647
+      ? value
+      : fallback;
+  }
+
   async query(kind: 'logs' | 'metrics', input: TelemetryRequest) {
     const provider =
       input.provider ??
@@ -48,7 +55,9 @@ export class ServiceTelemetryService {
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(label))
       return { provider, error: 'Invalid service label configuration' };
     const end = input.end ? Date.parse(input.end) : Date.now();
-    const start = input.start ? Date.parse(input.start) : end - 3600000;
+    const start = input.start
+      ? Date.parse(input.start)
+      : end - this.positiveInteger('DEFAULT_QUERY_RANGE_MINUTES', 60) * 60000;
     if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end)
       return { provider, error: 'Invalid time range' };
     try {
@@ -94,8 +103,23 @@ export class ServiceTelemetryService {
         source === 'loki' ? `${BigInt(end) * 1000000n}` : `${end / 1000}`,
       );
       if (kind === 'logs')
-        url.searchParams.set('limit', String(input.limit ?? 100));
-      else url.searchParams.set('step', String(input.step ?? 60));
+        url.searchParams.set(
+          'limit',
+          String(
+            Math.min(
+              input.limit ?? this.positiveInteger('DEFAULT_LOG_LIMIT', 100),
+              this.positiveInteger('MAX_LOG_LIMIT', 1000),
+            ),
+          ),
+        );
+      else
+        url.searchParams.set(
+          'step',
+          String(
+            input.step ??
+              this.positiveInteger('DEFAULT_METRICS_STEP_SECONDS', 60),
+          ),
+        );
       const key = this.config.get<string>(`${provider.toUpperCase()}_API_KEY`);
       const headers: Record<string, string> = {};
       if (key) headers.Authorization = `Bearer ${key}`;
@@ -106,7 +130,9 @@ export class ServiceTelemetryService {
       if (tenant) headers['X-Scope-OrgID'] = tenant;
       const response = await fetch(url, {
         headers,
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(
+          this.positiveInteger('OBSERVABILITY_TIMEOUT_MS', 10000),
+        ),
       });
       if (!response.ok)
         return { provider, error: `Provider returned HTTP ${response.status}` };

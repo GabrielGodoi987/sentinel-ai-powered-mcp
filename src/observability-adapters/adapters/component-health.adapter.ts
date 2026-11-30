@@ -14,6 +14,13 @@ export abstract class ComponentHealthAdapter {
     private readonly path: string,
   ) {}
 
+  private timeoutMs(): number {
+    const value = Number(this.config.get<string>('OBSERVABILITY_TIMEOUT_MS'));
+    return Number.isSafeInteger(value) && value > 0 && value <= 2147483647
+      ? value
+      : 5000;
+  }
+
   async check(): Promise<ComponentHealth> {
     const result = (status: ComponentHealth['status'], details: string) => ({
       component: this.component,
@@ -33,7 +40,7 @@ export abstract class ComponentHealthAdapter {
         throw new Error('Invalid protocol');
 
       const response = await fetch(url, {
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(this.timeoutMs()),
         redirect: 'error',
       });
 

@@ -16,7 +16,9 @@ const common = {
   start: z.iso
     .datetime({ offset: true })
     .optional()
-    .describe('Start time in ISO 8601; defaults to one hour before end'),
+    .describe(
+      'Start time in ISO 8601; defaults to the configured query range before end',
+    ),
   end: z.iso
     .datetime({ offset: true })
     .optional()
@@ -34,7 +36,7 @@ export class ServiceTelemetryTool {
     inputSchema: z.object({
       ...common,
       provider: z.enum(['loki', 'grafana']).optional(),
-      limit: z.number().int().min(1).max(1000).optional(),
+      limit: z.number().int().min(1).optional(),
     }),
     annotations: { readOnlyHint: true },
   })

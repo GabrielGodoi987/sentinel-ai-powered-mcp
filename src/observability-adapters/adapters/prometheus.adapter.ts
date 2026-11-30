@@ -6,6 +6,13 @@ import { ObservabilityAdapter, ServiceHealth } from '../observability-adapter';
 export class PrometheusAdapter implements ObservabilityAdapter {
   constructor(private readonly config: ConfigService) {}
 
+  private timeoutMs(): number {
+    const value = Number(this.config.get<string>('OBSERVABILITY_TIMEOUT_MS'));
+    return Number.isSafeInteger(value) && value > 0 && value <= 2147483647
+      ? value
+      : 5000;
+  }
+
   async listServices(): Promise<{
     provider: string;
     services: string[];
@@ -35,7 +42,9 @@ export class PrometheusAdapter implements ObservabilityAdapter {
       if (!['http:', 'https:'].includes(url.protocol))
         throw new Error('Invalid URL protocol');
       url.searchParams.set('query', `up{${label}!=""}`);
-      const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(this.timeoutMs()),
+      });
       if (!response.ok)
         return {
           provider,
@@ -105,7 +114,9 @@ export class PrometheusAdapter implements ObservabilityAdapter {
         'query',
         `up{${label}=${JSON.stringify(serviceName)}}`,
       );
-      const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(this.timeoutMs()),
+      });
       if (!response.ok)
         return result('unknown', `Prometheus returned HTTP ${response.status}`);
       const body: unknown = await response.json();
