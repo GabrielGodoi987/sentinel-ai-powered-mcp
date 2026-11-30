@@ -2,6 +2,8 @@
 
 Sentinel is a Model Context Protocol server that exposes service health, logs and metrics to MCP clients for incident investigation. It supports Prometheus, Loki and Grafana datasources.
 
+![Sentinel MCP server](./assets/Sentinel-AI-Incident-Investigator.png)
+
 ## Getting started
 
 Copy `.env.example` to `.env`, configure your observability endpoints, install dependencies with `npm install`, and start the server with `npm run start:dev`. The MCP endpoint is `http://localhost:3003/mcp`.
