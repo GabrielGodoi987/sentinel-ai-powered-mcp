@@ -8,6 +8,7 @@ import { ObservabilityHealthService } from './services/observability-health.serv
 import { ObservabilityHealthCheckTool } from './tools/observability-healthcheck.tool';
 import { ListServicesTool } from './tools/list-services.tool';
 import { ServiceHealthCheckTool } from './tools/service-healthcheck.tool';
+import { GetSourceUsage } from './tools/get-source-usage.tools';
 
 @Module({
   imports: [ConfigModule, ObservabilityAdaptersModule],
@@ -19,6 +20,7 @@ import { ServiceHealthCheckTool } from './tools/service-healthcheck.tool';
     ListServicesTool,
     ObservabilityHealthService,
     ObservabilityHealthCheckTool,
+    GetSourceUsage,
   ],
 })
 export class ServiceChecksModule {}

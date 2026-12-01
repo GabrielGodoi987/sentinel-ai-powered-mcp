@@ -1,7 +1,10 @@
 import { ConfigService } from '@nestjs/config';
 
+export type ObservabilityComponent =
+  'prometheus' | 'grafana' | 'loki' | 'alloy' | 'alertmanager';
+
 export interface ComponentHealth {
-  component: string;
+  component: ObservabilityComponent;
   status: 'healthy' | 'unhealthy' | 'unknown';
   details: string;
 }
@@ -9,7 +12,7 @@ export interface ComponentHealth {
 export abstract class ComponentHealthAdapter {
   protected constructor(
     protected readonly config: ConfigService,
-    private readonly component: string,
+    private readonly component: ObservabilityComponent,
     private readonly configKey: string,
     private readonly path: string,
   ) {}

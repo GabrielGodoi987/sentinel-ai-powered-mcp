@@ -133,3 +133,45 @@ describe('Prometheus service discovery', () => {
     );
   });
 });
+
+describe('Prometheus process resource usage', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('queries CPU and memory using an escaped configured service label', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(response(['1.25']));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await adapter().getSourceUsage({ serviceName: 'api"test' });
+    expect(result.cpu).toMatchObject({
+      unit: 'cores',
+      samples: [{ value: [1, '1.25'] }],
+    });
+    expect(result.memory).toMatchObject({
+      unit: 'bytes',
+      samples: [{ value: [1, '1.25'] }],
+    });
+    expect(
+      fetchMock.mock.calls.map(([url]) =>
+        (url as URL).searchParams.get('query'),
+      ),
+    ).toEqual([
+      'rate(process_cpu_seconds_total{service="api\\"test"}[5m])',
+      'process_resident_memory_bytes{service="api\\"test"}',
+    ]);
+  });
+
+  it('preserves empty samples and reports failures separately', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(response([]))
+        .mockRejectedValueOnce(new Error('offline')),
+    );
+    const result = await adapter().getSourceUsage({ serviceName: 'lab' });
+    expect(result.cpu).toEqual({ unit: 'cores', samples: [] });
+    expect(result.memory).toEqual({
+      unit: 'bytes',
+      error: 'Unable to query Prometheus',
+    });
+  });
+});

@@ -8,6 +8,8 @@ Sentinel is a Model Context Protocol server that exposes service health, logs an
 
 Copy `.env.example` to `.env`, configure your observability endpoints, install dependencies with `npm install`, and start the server with `npm run start:dev`. The MCP endpoint is `http://localhost:3003/mcp`.
 
+Configuration is validated at startup. Invalid URLs, service labels, provider names, ports, and numeric limits are reported with their variable names; correct the `.env` values before restarting. Component URLs and provider credentials are optional, but the corresponding features require their provider to be configured.
+
 ## Tools
 
 | Tool | Purpose |
@@ -15,6 +17,7 @@ Copy `.env.example` to `.env`, configure your observability endpoints, install d
 | `list_services` | Discover Prometheus services |
 | `check_service_health` | Check service availability |
 | `check_observability_health` | Check observability component readiness |
+| `get_source_usage` | Query process CPU and resident memory from Prometheus |
 | `get_service_logs` | Query logs from Loki or Grafana |
 | `get_service_metrics` | Query metrics from Prometheus or Grafana |
 
@@ -37,5 +40,7 @@ The `list_services` MCP tool discovers distinct service names from current Prome
 Configure `LOGS_PROVIDER` (`loki` or `grafana`) and `METRICS_PROVIDER` (`prometheus` or `grafana`) along with their URLs in `.env`. Optional bearer tokens are `LOKI_API_KEY`, `PROMETHEUS_API_KEY`, and `GRAFANA_API_KEY`; Loki tenants can use `LOKI_TENANT_ID`. Grafana queries require `GRAFANA_LOKI_DATASOURCE_UID` and/or `GRAFANA_PROMETHEUS_DATASOURCE_UID`. Keep credentials on the server and out of prompts and tool arguments. `LOKI_SERVICE_LABEL` and `PROMETHEUS_SERVICE_LABEL` default to `service` and must match your labels.
 
 `get_service_logs` queries the last hour of Loki logs by service label, with optional LogQL, time range and limit. `get_service_metrics` queries Prometheus over the same default range, using `up` by default; provide a PromQL query for latency, request volume or errors. An explicit query replaces the default service selector, so include the service filter in it. Either tool can select a configured compatible provider per call. Alloy forwards telemetry and Alertmanager manages alerts; neither is a historical logs or metrics query backend. Grafana is supported through its configured Loki or Prometheus datasource.
+
+`get_source_usage` queries `rate(process_cpu_seconds_total[5m])` (CPU cores) and `process_resident_memory_bytes` (bytes), filtered by `PROMETHEUS_SERVICE_LABEL`. It returns separate Prometheus samples for each metric, retaining instance labels; empty samples mean the metric was unavailable, not zero usage. These are process metrics, not container totals, and CPU requires enough samples in the five-minute window.
 
 Configure the server before connecting an MCP client.
