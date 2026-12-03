@@ -44,3 +44,19 @@ Configure `LOGS_PROVIDER` (`loki` or `grafana`) and `METRICS_PROVIDER` (`prometh
 `get_source_usage` queries `rate(process_cpu_seconds_total[5m])` (CPU cores) and `process_resident_memory_bytes` (bytes), filtered by `PROMETHEUS_SERVICE_LABEL`. It returns separate Prometheus samples for each metric, retaining instance labels; empty samples mean the metric was unavailable, not zero usage. These are process metrics, not container totals, and CPU requires enough samples in the five-minute window.
 
 Configure the server before connecting an MCP client.
+
+`get_observability_capabilities` reports configured components, default providers, service labels, configuration problems, and readiness by capability (logs, metrics, service discovery, service health, and component health). Readiness is based on configuration only; use `check_observability_health` to check connectivity. The response excludes endpoint URLs, datasource identifiers, and credentials. Grafana log and metric capabilities each require their respective datasource UID.
+
+Optional observability endpoints and Grafana datasource UIDs may be omitted without preventing startup. A tool that needs a missing source reports it as unavailable and names the server-side setting to configure; other configured sources remain usable. Invalid values for settings that are supplied are still validated at startup.
+
+At startup, Sentinel logs a warning for each unset observability limit and shows its effective default. Configured values must be whole numbers within the ranges below; invalid values stop startup. The effective default log limit must not exceed the effective maximum, including when either setting is omitted.
+
+| Setting | Unit | Default | Allowed range |
+| --- | --- | --- | --- |
+| `OBSERVABILITY_TIMEOUT_MS` | milliseconds | 5000 for health checks; 10000 for telemetry queries | 1–300000 |
+| `DEFAULT_QUERY_RANGE_MINUTES` | minutes | 60 | 1–43200 |
+| `DEFAULT_LOG_LIMIT` | log entries | 100 | 1–10000 |
+| `MAX_LOG_LIMIT` | log entries | 1000 | 1–10000 |
+| `DEFAULT_METRICS_STEP_SECONDS` | seconds | 60 | 1–86400 |
+
+The maximum log limit also caps an explicitly requested log limit. The default query range and metrics step apply when the caller omits those parameters.

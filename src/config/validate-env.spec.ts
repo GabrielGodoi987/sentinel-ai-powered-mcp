@@ -39,3 +39,21 @@ describe('environment validation', () => {
     ).toThrow(/ALLOWED_ORIGINS/);
   });
 });
+
+it('enforces safe limits and the effective default log limit', () => {
+  expect(() =>
+    validateEnv({ ...required, OBSERVABILITY_TIMEOUT_MS: '300001' }),
+  ).toThrow(/OBSERVABILITY_TIMEOUT_MS/);
+  expect(() =>
+    validateEnv({ ...required, DEFAULT_QUERY_RANGE_MINUTES: '43201' }),
+  ).toThrow(/DEFAULT_QUERY_RANGE_MINUTES/);
+  expect(() => validateEnv({ ...required, MAX_LOG_LIMIT: '99' })).toThrow(
+    /DEFAULT_LOG_LIMIT must not exceed MAX_LOG_LIMIT/,
+  );
+  expect(() => validateEnv({ ...required, DEFAULT_LOG_LIMIT: '1001' })).toThrow(
+    /DEFAULT_LOG_LIMIT must not exceed MAX_LOG_LIMIT/,
+  );
+  expect(
+    validateEnv({ ...required, DEFAULT_LOG_LIMIT: '50', MAX_LOG_LIMIT: '50' }),
+  ).toBeDefined();
+});

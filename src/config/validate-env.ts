@@ -1,3 +1,5 @@
+import { observabilityLimits } from './observability-limits';
+
 const urlKeys = [
   'PROMETHEUS_URL',
   'GRAFANA_URL',
@@ -72,11 +74,12 @@ export function validateEnv(env: Record<string, unknown>) {
 
   const integerLimits: Record<string, number> = {
     PORT: 65535,
-    OBSERVABILITY_TIMEOUT_MS: 2147483647,
-    DEFAULT_QUERY_RANGE_MINUTES: 2147483647,
-    DEFAULT_LOG_LIMIT: 2147483647,
-    MAX_LOG_LIMIT: 2147483647,
-    DEFAULT_METRICS_STEP_SECONDS: 86400,
+    ...Object.fromEntries(
+      Object.entries(observabilityLimits).map(([key, setting]) => [
+        key,
+        setting.max,
+      ]),
+    ),
   };
   for (const [key, max] of Object.entries(integerLimits)) {
     const raw = value(key);
@@ -89,6 +92,12 @@ export function validateEnv(env: Record<string, unknown>) {
     )
       errors.push(`${key} must be an integer between 1 and ${max}`);
   }
+  const defaultLogLimit = Number(env.DEFAULT_LOG_LIMIT ?? 100);
+  const maxLogLimit = Number(env.MAX_LOG_LIMIT ?? 1000);
+  if (defaultLogLimit > maxLogLimit)
+    errors.push(
+      'DEFAULT_LOG_LIMIT must not exceed MAX_LOG_LIMIT (including defaults)',
+    );
   if (errors.length)
     throw new Error(
       `Invalid environment configuration:\n- ${errors.join('\n- ')}`,

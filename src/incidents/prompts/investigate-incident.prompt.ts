@@ -42,6 +42,7 @@ export class IncidentPrompts {
       3. Identify possible causes and distinguish them from confirmed facts.
       4. Present the supporting evidence and state when evidence is insufficient.
       5. Suggest next steps.
+      If a tool reports an unavailable source or configuration problem, tell the user which evidence is unavailable and identify the configuration variable named by the tool. Continue with other available evidence; do not request or disclose credential values.
 
       ${language ? `Respond in the user's preferred language: ${JSON.stringify(language)}.` : 'Ask the user which language they prefer for the response before presenting the investigation.'}
 

@@ -46,14 +46,17 @@ export class ServiceTelemetryService {
     if (!base)
       return {
         provider,
-        error: `${provider.toUpperCase()}_URL is not configured`,
+        error: `Source unavailable: ${provider.toUpperCase()}_URL is not configured; configure it on the server`,
       };
     const label = this.config.get<string>(
       kind === 'logs' ? 'LOKI_SERVICE_LABEL' : 'PROMETHEUS_SERVICE_LABEL',
       'service',
     );
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(label))
-      return { provider, error: 'Invalid service label configuration' };
+      return {
+        provider,
+        error: `Invalid configuration: ${kind === 'logs' ? 'LOKI_SERVICE_LABEL' : 'PROMETHEUS_SERVICE_LABEL'} must be a valid label name`,
+      };
     const end = input.end ? Date.parse(input.end) : Date.now();
     const start = input.start
       ? Date.parse(input.start)
@@ -79,7 +82,7 @@ export class ServiceTelemetryService {
       if (provider === 'grafana' && !uid)
         return {
           provider,
-          error: `Grafana ${source} datasource UID is not configured`,
+          error: `Source unavailable: ${kind === 'logs' ? 'GRAFANA_LOKI_DATASOURCE_UID' : 'GRAFANA_PROMETHEUS_DATASOURCE_UID'} is not configured; configure it on the server`,
         };
       const prefix =
         provider === 'grafana'

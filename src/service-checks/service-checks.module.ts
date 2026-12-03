@@ -1,3 +1,4 @@
+import { ObservabilityCapabilitiesTool } from './tools/observability-capabilities.tool';
 import { ServiceTelemetryService } from './services/service-telemetry.service';
 import { ServiceTelemetryTool } from './tools/service-telemetry.tool';
 import { Module } from '@nestjs/common';
@@ -13,6 +14,7 @@ import { GetSourceUsage } from './tools/get-source-usage.tools';
 @Module({
   imports: [ConfigModule, ObservabilityAdaptersModule],
   providers: [
+    ObservabilityCapabilitiesTool,
     ServiceTelemetryService,
     ServiceTelemetryTool,
     ServiceCheckService,

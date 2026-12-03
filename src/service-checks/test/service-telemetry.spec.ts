@@ -100,3 +100,30 @@ describe('service telemetry', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe('optional telemetry configuration', () => {
+  it('reports the missing endpoint when the source is called', async () => {
+    const service = new ServiceTelemetryService(new ConfigService({}));
+    expect(await service.query('logs', { serviceName: 'api' })).toMatchObject({
+      provider: 'loki',
+      error: expect.stringContaining('LOKI_URL is not configured'),
+    });
+  });
+
+  it('identifies the missing Grafana datasource setting without exposing configuration values', async () => {
+    const service = new ServiceTelemetryService(
+      new ConfigService({
+        GRAFANA_URL: 'https://private.example',
+        GRAFANA_API_KEY: 'secret',
+      }),
+    );
+    const result = await service.query('metrics', {
+      serviceName: 'api',
+      provider: 'grafana',
+    });
+    expect(result.error).toContain(
+      'GRAFANA_PROMETHEUS_DATASOURCE_UID is not configured',
+    );
+    expect(JSON.stringify(result)).not.toMatch(/private\.example|secret/);
+  });
+});
